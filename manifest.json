@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "2FA Code Copier for Gmail",
+  "short_name": "2FA Codes",
+  "version": "1.0.1",
+  "description": "When a sign-in code arrives in your Gmail, copies it, plays a sound and shows the code with the email it came from.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArAanv4smkuQMU2/5RY/Xty4QWSn5/4d9O69ClZzZ7+jDOGVzUlwJWUWTi+m7axm7CWPSXfm+DqRVw6U1o8903/m5A2muxzR56PnhUT9epmtLnFZ0X0r9JP6khVVtJrnCYYrVB7QnCZWiPHNeSjW/G34poHmQJtf+4DgcYxq238u8WCs7i9yiCXyHemx8kEQAlSdXKFITUfGwxlCX2CiNhXqj1fjDlYWPQIUkyWU+b9UbqvBVtYD9KO+T1QHQ+wsCYvgWkePJzz6WnWNz8dc/2SEElkXui38xiynK5P/bIhCA31gK5EBqGu1EjgmNNu/KvaPJJBHBfOSwNEMvZUmp5QIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "identity",
+    "storage",
+    "alarms",
+    "offscreen",
+    "notifications",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "2FA codes",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "homepage_url": "https://manymin.app/2fa-code-copier/"
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>2FA codes</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <section aria-labelledby="codes-title">
+        <h1 id="codes-title">Codes from the last hour</h1>
+        <ol id="code-list" class="codes"></ol>
+        <p id="codes-empty" class="empty" hidden>
+          No codes yet. When a sign-in code is emailed to one of the accounts below, it is copied for you and listed here.
+        </p>
+      </section>
+
+      <section aria-labelledby="accounts-title">
+        <h2 id="accounts-title">Gmail accounts</h2>
+        <ul id="account-list" class="accounts"></ul>
+        <p id="accounts-empty" class="empty" hidden>Add the Gmail accounts your sign-in codes are sent to. There are two ways:</p>
+
+        <button id="add-signed-in" class="btn secondary wide" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          Add accounts already signed in to Gmail
+        </button>
+        <p class="hint">No sign-in window. Adds every Gmail account signed in to this Chrome profile, but reads only the subject and first 200 characters, so a code lower down can be missed.</p>
+
+        <button id="add" class="btn secondary wide" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          Add an account with Google sign-in
+        </button>
+        <p class="hint">Reads the whole email. The first time, Google warns that it hasn't checked this app; press Continue.</p>
+
+        <p id="result" class="result" role="status" hidden></p>
+        <p id="error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section aria-labelledby="settings-title">
+        <h2 id="settings-title">When a code arrives</h2>
+        <label class="check"><input type="checkbox" id="autoCopy" /> Copy it to the clipboard</label>
+        <label class="check"><input type="checkbox" id="sound" /> Play a sound</label>
+        <button id="test" class="btn secondary wide" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          Show a test code
+        </button>
+        <p class="hint">Copies 482917, plays the sound and shows the code card on the tab you're on.</p>
+      </section>
+
+      <p class="footer">Gmail is checked every 30 seconds, and every 3 seconds while a page has a box for a code.</p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

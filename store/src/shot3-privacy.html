@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="shots.css">
+<style>
+  body { grid-template-columns: 1fr; padding: 0 96px; align-content: center; }
+  .caption h1 { max-width: 900px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 8px; }
+  .fact { background: #FFFFFF; border-radius: 18px; padding: 22px 24px; box-shadow: 0 0 0 1px rgba(14,26,48,.07), 0 10px 30px -18px rgba(14,26,48,.35); }
+  .fact b { display: block; font: 700 22px/1.2 "Bricolage Grotesque", sans-serif; margin-bottom: 6px; }
+  .fact span { color: #4A5870; font-size: 17px; }
+  .caption p.src { margin-top: 30px; font-size: 18px; color: #4A5870; } .caption p.src b { color: #0A6B66; }
+</style>
+<div class="caption">
+  <div class="app"><img src="../../icons/128.png" alt="">2FA Code Copier</div>
+  <h1>Your email stays on your computer.</h1>
+  <div class="facts">
+    <div class="fact"><b>No server in between</b><span>It runs inside Chrome and talks to Google, nobody else. No analytics, no ads, no account.</span></div>
+    <div class="fact"><b>Read-only</b><span>It can't send, delete or change anything. It only looks for a code in emails from the last 10 minutes.</span></div>
+    <div class="fact"><b>Keeps almost nothing</b><span>Found codes are kept for an hour at most, in memory. The text of your emails is never saved.</span></div>
+    <div class="fact"><b>Read every line yourself</b><span>It's open source under the MIT licence, so anyone can check what it does.</span></div>
+  </div>
+  <p class="src">Code: <b>github.com/SaiyedRushan/2fa-code-copier</b></p>
+</div>
