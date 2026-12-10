@@ -72,8 +72,8 @@ The Google sign-in method uses the OAuth client in `config.js`, which belongs to
 ## Maintainer notes
 
 - The Google Cloud project is published but unverified, so Google allows up to 100 accounts in total for the Google sign-in method. The homepage and privacy policy it requires live at https://manymin.app/2fa-code-copier/ and .../privacy. Don't upload a logo on the Branding page: that forces Google verification.
-- **Release:** bump `version` in `manifest.json`, run `scripts/package.sh`, then deploy the website. The script builds `release/2FA-Code-Copier.zip` (the website download, keeps the manifest `key`) and `release/2FA-Code-Copier-webstore.zip` (no `key`; `key.pem` at the root, which makes the Chrome Web Store keep the same ID), and copies the download into the website's `site/files/`.
-- The private key is in `.secrets/extension-key.pem`, which is git-ignored and must never be committed. Losing it means a new Web Store listing would get a different ID, and Google sign-in would need a new redirect URI.
+- **Release:** bump `version` in `manifest.json`, run `scripts/package.sh`, then deploy the website. The script builds `release/2FA-Code-Copier.zip` (the website download, keeps the manifest `key`) and `release/2FA-Code-Copier-webstore.zip` (no `key` and no key file; upload it to the existing Web Store item, which already has this ID), and copies the download into the website's `site/files/`.
+- The private key that fixes the ID is kept outside this folder, at `~/.config/2fa-code-copier/extension-key.pem`: Chrome warns about any key file inside a folder loaded with "Load unpacked", and it must never be committed. It's only needed to make a new Web Store item or a signed .crx with the same ID.
 
 ## Licence
 

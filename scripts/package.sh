@@ -3,8 +3,10 @@
 #   2FA-Code-Copier.zip            the download on manymin.app. Has a "2FA Code Copier" folder for
 #                                  Chrome's "Load unpacked". Keeps the manifest "key", so the ID stays
 #                                  nopbpecfeifnkpimbpanbedngdmjphnl and Google sign-in works.
-#   2FA-Code-Copier-webstore.zip   for the Chrome Web Store. No "key" in the manifest; key.pem at the
-#                                  root instead, which makes the store use the same ID on first upload.
+#   2FA-Code-Copier-webstore.zip   for the Chrome Web Store. No "key" in the manifest and no key file:
+#                                  the store item already exists with this ID, so updates don't need one.
+# The private key is kept outside this folder (~/.config/2fa-code-copier/extension-key.pem), because
+# Chrome warns about any key file inside a folder loaded with "Load unpacked".
 # Then copies the download zip into ../manymin/site/files/ (deploy manymin to publish it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,7 +26,6 @@ cp -R "${FILES[@]}" "$STAGE/dl/2FA Code Copier/"
 mkdir -p "$STAGE/ws"
 cp -R "${FILES[@]}" "$STAGE/ws/"
 node -e "const f='$STAGE/ws/manifest.json',m=require(f);delete m.key;require('fs').writeFileSync(f,JSON.stringify(m,null,2)+'\n')"
-cp .secrets/extension-key.pem "$STAGE/ws/key.pem"
 (cd "$STAGE/ws" && zip -qrX "$OUT/2FA-Code-Copier-webstore.zip" . -x '*.DS_Store')
 
 SITE="../manymin/site/files"
