@@ -4,25 +4,25 @@
   .signin { position: absolute; left: 44px; bottom: 64px; width: 300px; display: grid; gap: 8px; }
   .signin b { font: 700 28px/1.15 "Bricolage Grotesque", sans-serif; }
   .signin span { font-size: 16px; color: #56657E; }
-  .boxes { display: flex; gap: 8px; margin-top: 12px; } .boxes i { width: 40px; height: 50px; border-radius: 10px; border: 2px solid #D7DEE8; display: block; }
-  .boxes i:first-child { border-color: #0B7A75; box-shadow: 0 0 0 4px #DDF2EF; }
+  .boxes { display: flex; gap: 8px; margin-top: 12px; } .boxes i { width: 40px; height: 50px; border-radius: 10px; border: 2px solid #D7DEE8; display: grid; place-items: center; font: 600 22px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+  .boxes i { border-color: #0B7A75; }
   .cc-card { position: absolute; top: 20px; right: 20px; }
 </style>
 <div class="caption">
   <div class="app"><img src="../../icons/128.png" alt="">2FA Code Copier</div>
-  <h1>Your Gmail sign-in codes, copied the moment they arrive.</h1>
-  <p>A code lands in your Gmail. <b>It's already on your clipboard</b>, a short sound plays, and this card shows who sent it.</p>
-  <p>Press ⌘V or Ctrl+V and carry on.</p>
+  <h1>Your Gmail sign-in codes, pasted for you.</h1>
+  <p>A code lands in your Gmail. <b>It's copied and pasted into the page</b>, a short sound plays, and this card shows who sent it.</p>
+  <p>If the email came from a different site, press the button on the card.</p>
 </div>
 <div class="win">
   <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">signin.northwind.example/verify</span></div>
   <div class="page">
-    <div class="signin"><b>Check your email</b><span>We sent a 6-digit code to you@gmail.com.</span><div class="boxes"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="signin"><b>Check your email</b><span>We sent a 6-digit code to you@gmail.com.</span><div class="boxes"><i>4</i><i>8</i><i>2</i><i>9</i><i>1</i><i>7</i></div></div>
     <div class="cc-card">
-      <div class="cc-top"><span class="cc-status"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Copied. Press ⌘V to paste it.</span><span class="cc-x">×</span></div>
+      <div class="cc-top"><span class="cc-status"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Copied and pasted into the box</span><span class="cc-x">×</span></div>
       <div class="cc-code"><span>4</span><span>8</span><span>2</span><span class="gap">9</span><span>1</span><span>7</span></div>
       <dl class="cc-meta"><dt>From</dt><dd>Northwind Bank<span>no-reply@northwind.example</span></dd><dt>Sent to</dt><dd>you@gmail.com</dd><dt>Subject</dt><dd>Your sign-in code</dd></dl>
-      <div class="cc-actions"><span class="cc-btn primary">Copy again</span><span class="cc-btn">Open in Gmail</span></div>
+      <div class="cc-actions"><span class="cc-btn primary">Paste it again</span><span class="cc-btn">Open in Gmail</span></div>
     </div>
   </div>
 </div>
