@@ -1,7 +1,10 @@
 import { GOOGLE_CLIENT_ID } from './config.js';
+import { afterCopyText, changeWords, changesEmail, pastWords } from './lib/after.js';
 
 const KEEP_CODES_MS = 60 * 60 * 1000;
-const DEFAULT_SETTINGS = { autoCopy: true, sound: true };
+const DEFAULT_SETTINGS = { autoCopy: true, autoPaste: true, sound: true, markRead: false, trash: false };
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const $ = (id) => document.getElementById(id);
 const ICON_COPY =
@@ -46,11 +49,12 @@ async function send(msg) {
   return res;
 }
 
-function copyButton(code) {
+function copyButton({ code, id }) {
   const btn = el('button', { class: 'btn primary', type: 'button', 'aria-label': `Copy ${code}` }, [el('span', { html: ICON_COPY }), el('span', { text: 'Copy' })]);
   let timer;
   btn.addEventListener('click', async () => {
     await navigator.clipboard.writeText(code);
+    chrome.runtime.sendMessage({ type: 'copied', id }).catch(() => {}); // "When you press Copy or Paste" options
     btn.replaceChildren(el('span', { html: ICON_CHECK }), el('span', { text: 'Copied' }));
     clearTimeout(timer);
     timer = setTimeout(() => btn.replaceChildren(el('span', { html: ICON_COPY }), el('span', { text: 'Copy' })), 1600);
@@ -58,24 +62,35 @@ function copyButton(code) {
   return btn;
 }
 
-function renderCodes(codes) {
+// The line under a code about its email: what was done to it, or what pressing Copy will do.
+function emailLine(c, s, accounts) {
+  if (c.done && pastWords(c.done)) return `${capital(pastWords(c.done))}.`;
+  const acc = accounts.find((a) => a.email === c.account);
+  if (!changesEmail(s) || c.id.startsWith('feed:') || !acc?.canChange || acc.method === 'feed') return null;
+  const left = { markRead: s.markRead && !c.done?.markRead, trash: s.trash && !c.done?.trash };
+  return afterCopyText(left) ? `Copy also ${afterCopyText(left)}.` : null;
+}
+
+function renderCodes(codes, s, accounts) {
   const recent = codes.filter((c) => Date.now() - c.receivedAt < KEEP_CODES_MS);
   $('code-list').replaceChildren(
-    ...recent.map((c) =>
-      el('li', { class: 'code-item' }, [
+    ...recent.map((c) => {
+      const line = emailLine(c, s, accounts);
+      return el('li', { class: 'code-item' }, [
         el('div', { class: 'code', text: c.code }),
-        copyButton(c.code),
+        copyButton(c),
         el('div', { class: 'meta' }, [
           el('span', { text: `From ${c.fromName || c.fromAddress}, ${ago(c.receivedAt)}` }),
           el('span', { text: `Sent to ${c.account}` }),
+          line ? el('span', { text: line }) : null,
         ]),
-      ]),
-    ),
+      ]);
+    }),
   );
   $('codes-empty').hidden = recent.length > 0;
 }
 
-function renderAccounts(accounts) {
+function renderAccounts(accounts, s) {
   $('account-list').replaceChildren(
     ...accounts.map((a) => {
       const remove = el('button', { class: 'btn quiet', type: 'button', 'aria-label': `Remove ${a.email}`, text: 'Remove' });
@@ -86,19 +101,29 @@ function renderAccounts(accounts) {
       const actions = [remove];
       const feed = a.method === 'feed';
       const stuck = feed ? a.signedOut : a.needsSignIn;
+      // A "When you press Copy or Paste" option is on, but this account hasn't let the extension change email.
+      const needsPermission = !stuck && !feed && changesEmail(s) && !a.canChange;
       if (stuck) {
         const fix = el('button', { class: 'btn primary', type: 'button', text: feed ? 'Open Gmail' : 'Sign in again' });
         fix.addEventListener('click', () => (feed ? send({ type: 'open-gmail-sign-in', email: a.email }) : addAccount(a.email)));
         actions.unshift(fix);
+      } else if (needsPermission) {
+        const allow = el('button', { class: 'btn primary', type: 'button', text: 'Give permission' });
+        allow.addEventListener('click', () => allowChanges(a.email));
+        actions.unshift(allow);
       }
       const state = stuck
         ? feed
           ? 'Not signed in to Gmail in this profile, so its codes are not being copied'
           : 'Signed out, so its codes are not being copied'
-        : feed
-          ? 'Reads the subject and first 200 characters'
-          : 'Reads the whole email';
-      return el('li', { class: `account${stuck ? ' needs' : ''}` }, [
+        : needsPermission
+          ? `Reads the whole email. Needs your permission to ${changeWords(s)}.`
+          : feed
+            ? changesEmail(s)
+              ? 'Reads the subject and first 200 characters. Its emails stay as they are when you press Copy or Paste.'
+              : 'Reads the subject and first 200 characters'
+            : 'Reads the whole email';
+      return el('li', { class: `account${stuck || needsPermission ? ' needs' : ''}` }, [
         el('span', { class: 'email', text: a.email }),
         el('span', { class: 'state', text: state }),
         el('div', { class: 'actions' }, actions),
@@ -119,22 +144,40 @@ async function addAccount(email) {
   await send({ type: 'add-account', email });
 }
 
+// Google's window takes focus and this popup closes; the background says how it went by notification.
+async function allowChanges(email) {
+  showError('');
+  await send({ type: 'allow-changes', email });
+}
+
 async function render() {
   const [{ accounts = [], settings = {} }, { codes = [] }] = await Promise.all([
     chrome.storage.local.get(['accounts', 'settings']),
     chrome.storage.session.get('codes'),
   ]);
   const s = { ...DEFAULT_SETTINGS, ...settings };
-  $('autoCopy').checked = s.autoCopy;
-  $('sound').checked = s.sound;
-  renderCodes(codes);
-  renderAccounts(accounts);
+  for (const key of SETTING_KEYS) $(key).checked = s[key];
+  renderCodes(codes, s, accounts);
+  renderAccounts(accounts, s);
 }
 
-for (const key of ['autoCopy', 'sound']) {
+for (const key of SETTING_KEYS) {
   $(key).addEventListener('change', async () => {
-    const { settings = {} } = await chrome.storage.local.get('settings');
+    const { settings = {}, accounts = [] } = await chrome.storage.local.get(['settings', 'accounts']);
     await chrome.storage.local.set({ settings: { ...DEFAULT_SETTINGS, ...settings, [key]: $(key).checked } });
+    // Turning pasting off also forgets the sites where it was allowed by pressing "Paste it here".
+    if (key === 'autoPaste' && !$(key).checked) await chrome.storage.local.remove('pasteSites');
+    if (!['markRead', 'trash'].includes(key)) return;
+    $('after-note').hidden = true;
+    if (!$(key).checked) return;
+    const google = accounts.filter((a) => a.method !== 'feed');
+    if (!google.length) {
+      $('after-note').textContent =
+        'None of your accounts was added with Google sign-in, so this does nothing yet. Add one with "Add an account with Google sign-in".';
+      $('after-note').hidden = false;
+    } else if (google.some((a) => !a.canChange && !a.needsSignIn)) {
+      await allowChanges();
+    }
   });
 }
 

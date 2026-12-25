@@ -40,12 +40,22 @@
       <section aria-labelledby="settings-title">
         <h2 id="settings-title">When a code arrives</h2>
         <label class="check"><input type="checkbox" id="autoCopy" /> Copy it to the clipboard</label>
+        <label class="check"><input type="checkbox" id="autoPaste" /> Paste it into the code box on the page</label>
+        <p class="hint">Pastes by itself when the email came from the site you're on. If it came from a different address, press "Paste it here" on the card once, and codes from that address are pasted there automatically from then on.</p>
         <label class="check"><input type="checkbox" id="sound" /> Play a sound</label>
         <button id="test" class="btn secondary wide" type="button">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
           Show a test code
         </button>
-        <p class="hint">Copies 482917, plays the sound and shows the code card on the tab you're on.</p>
+        <p class="hint">Copies 482917, pastes it if the tab you're on has a code box, plays the sound and shows the code card.</p>
+      </section>
+
+      <section aria-labelledby="after-title">
+        <h2 id="after-title">When you press Copy or Paste</h2>
+        <label class="check"><input type="checkbox" id="markRead" /> Mark the email as read</label>
+        <label class="check"><input type="checkbox" id="trash" /> Move the email to Trash</label>
+        <p class="hint">Works only for accounts added with Google sign-in. Ticking one opens a Google window for each of them, asking you to let 2FA Code Copier change your email. Google calls this permission "read, compose, and send", but the extension only does what's ticked here.</p>
+        <p id="after-note" class="error" role="status" hidden></p>
       </section>
 
       <p class="footer">Gmail is checked every 30 seconds, and every 3 seconds while a page has a box for a code.</p>

@@ -1,7 +1,8 @@
-// Runs on every page. Two jobs:
+// Runs on every page. Three jobs:
 // 1. Notice when the page shows a box for a sign-in code, and ask the background to
 //    check Gmail every 3 seconds instead of every 30 while it's there.
-// 2. In the top frame, draw the card that shows a new code and where it came from.
+// 2. Paste a code into that box when the background says so.
+// 3. In the top frame, draw the card that shows a new code and where it came from.
 
 (() => {
   // The script can be injected twice (manifest + install-time injection). The newest copy wins.
@@ -51,10 +52,10 @@
     return false;
   }
 
+  const isVisibleCodeField = (el) => isCodeField(el) && el.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
+
   function pageHasCodeField() {
-    for (const el of document.querySelectorAll('input')) {
-      if (isCodeField(el) && el.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true })) return true;
-    }
+    for (const el of document.querySelectorAll('input')) if (isVisibleCodeField(el)) return true;
     return false;
   }
 
@@ -75,6 +76,7 @@
   function update() {
     if (!alive()) return teardown();
     const has = document.visibilityState === 'visible' && pageHasCodeField();
+    if (has) onCodeField?.();
     if (has && pinger === null) {
       pingingSince = Date.now();
       ping();
@@ -85,6 +87,7 @@
     }
   }
 
+  let onCodeField = null; // set by the card, so its button can say "Paste" once a box shows up
   let scanTimer = null;
   let lastScan = 0;
   function scheduleScan() {
@@ -111,7 +114,101 @@
     clearTimeout(scanTimer);
   }
 
-  // ---------- 2. the card (top frame only) ----------
+  // ---------- 2. pasting into the code box ----------
+
+  const bare = (s) => String(s).replace(/[^a-z0-9]/gi, '');
+
+  // Where this code would go: { boxes, text }. One box, or a row of one-character boxes.
+  function findTarget(code) {
+    const plain = bare(code);
+    const fields = [...document.querySelectorAll('input')].filter(isVisibleCodeField);
+    const rank = (el) => (el.autocomplete === 'one-time-code' ? 0 : 2) + (el === document.activeElement ? 0 : 1);
+    for (const f of fields.toSorted((a, b) => rank(a) - rank(b))) {
+      let parent = f.parentElement;
+      for (let i = 0; i < 4 && parent; i++, parent = parent.parentElement) {
+        const row = fields.filter((x) => parent.contains(x));
+        if (row.length === plain.length) return { boxes: row, text: plain };
+        if (row.length > plain.length) break;
+      }
+      if (f.maxLength === -1 || f.maxLength >= code.length) return { boxes: [f], text: f.type === 'number' ? plain : code };
+      if (f.maxLength >= plain.length) return { boxes: [f], text: plain };
+    }
+    return null;
+  }
+
+  const read = (t) => bare(t.boxes.map((b) => b.value).join(''));
+
+  // Lets the page react between steps. Not setTimeout: Chrome slows timers down in windows behind others.
+  const tick = () =>
+    new Promise((done) => {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => {
+        c.port1.close();
+        done();
+      };
+      c.port2.postMessage(0);
+    });
+
+  // True once the boxes hold the code, or the page took it and moved on (some sign in at the last digit).
+  async function settled(t, ms) {
+    const until = performance.now() + ms;
+    for (;;) {
+      if (read(t) === bare(t.text) || t.boxes.some((b) => !b.isConnected)) return true;
+      if (performance.now() > until) return false;
+      await tick();
+    }
+  }
+
+  function setValue(box, text) {
+    box.value = text;
+    box.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertFromPaste', data: text }));
+  }
+
+  let lastPasted = null;
+
+  // byItself: nobody pressed anything, so leave alone a box that has something typed in it, and don't
+  // take the cursor from another box. Never sends the form.
+  async function paste(code, host, byItself) {
+    const t = location.hostname === host ? findTarget(code) : null;
+    if (!t) return false;
+    const now = read(t);
+    if (byItself && now && now !== lastPasted) return false;
+    const typingElsewhere = document.activeElement?.matches?.('input, textarea, select, [contenteditable]') && !t.boxes.includes(document.activeElement);
+    if (!byItself || !typingElsewhere) t.boxes[0].focus();
+
+    let ok = false;
+    if (t.boxes.length > 1) {
+      // Rows of boxes usually handle a paste into the first one. If this one doesn't, fill them one by one.
+      const data = new DataTransfer();
+      data.setData('text/plain', t.text);
+      t.boxes[0].dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data }));
+      ok = await settled(t, 100);
+      if (!ok) {
+        for (const [i, box] of t.boxes.entries()) {
+          setValue(box, t.text[i]);
+          await tick();
+        }
+      }
+    } else {
+      setValue(t.boxes[0], t.text);
+    }
+    ok ||= await settled(t, 200);
+    if (ok) {
+      lastPasted = bare(t.text);
+      const last = t.boxes.at(-1);
+      if (last.isConnected) last.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return ok;
+  }
+
+  // The background calls these with chrome.scripting. Web pages can't see them: this script runs in
+  // the extension's own separate world.
+  globalThis.__twofaCodeBox = {
+    find: (code) => (alive() && findTarget(code) ? { host: location.hostname, secure: isSecureContext } : null),
+    paste: (code, host, byItself) => (alive() ? paste(code, host, byItself) : false),
+  };
+
+  // ---------- 3. the card (top frame only) ----------
 
   if (window !== window.top) return;
 
@@ -181,6 +278,7 @@
     .meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .meta .sub { display: block; color: var(--muted); }
     .meta .subject { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .after { margin: -4px 0 12px; color: var(--muted); font-size: 12px; text-wrap: pretty; }
     .actions { display: flex; gap: 8px; }
     .btn {
       all: unset; box-sizing: border-box; flex: 1; height: 34px; padding: 0 12px;
@@ -213,6 +311,7 @@
 
   function closeCard() {
     clearTimeout(hideTimer);
+    onCodeField = null;
     if (!host) return;
     const old = host;
     const card = cardEl;
@@ -233,13 +332,23 @@
     remaining = Math.max(0, remaining - (Date.now() - startedAt));
   }
 
-  function statusContent(copied) {
+  function statusContent(copied, pasted) {
+    if (pasted) return [el('span', { html: ICON_CHECK }), el('span', { text: copied ? 'Copied and pasted into the box' : 'Pasted into the box' })];
     return copied
       ? [el('span', { html: ICON_CHECK }), el('span', { text: 'Copied. Press ' }), el('kbd', { text: PASTE }), el('span', { text: ' to paste it.' })]
       : [el('span', { html: ICON_KEY }), el('span', { text: 'New sign-in code' })];
   }
 
-  function showCard(entry, copied) {
+  // Why the code wasn't pasted by itself, and what the button changes. null when there's nothing to explain.
+  function whyNotPasted(paste) {
+    if (paste.pasted || !paste.box || !paste.otherSender) return null;
+    return `Not pasted yet: the email came from ${paste.otherSender}, and this site is ${paste.box}. Press "Paste it here" and codes from ${paste.otherSender} will be pasted here automatically next time.`;
+  }
+
+  // paste: { box: the site with a code box or null, pasted, otherSender }.
+  // after: what pressing the button also does to the email ("moves this email to Trash"), or null.
+  function showCard(entry, copied, after, paste) {
+    onCodeField = null;
     if (host) {
       clearTimeout(hideTimer);
       host.remove();
@@ -256,7 +365,7 @@
     );
     const code = el('div', { class: `code${chars.length > 6 ? ' long' : ''}`, 'aria-label': `Code ${chars.join(' ')}` }, slots);
 
-    const status = el('div', { class: 'status' }, statusContent(copied));
+    const status = el('div', { class: 'status' }, statusContent(copied, paste.pasted));
     const close = el('button', { class: 'close', type: 'button', 'aria-label': 'Close', text: '×' });
     close.addEventListener('click', closeCard);
 
@@ -270,18 +379,46 @@
       entry.subject ? el('dd', { class: 'subject', text: entry.subject }) : null,
     ]);
 
-    const copyLabel = copied ? 'Copy again' : 'Copy the code';
-    const copyBtn = el('button', { class: 'btn primary', type: 'button' }, [el('span', { html: ICON_COPY }), el('span', { text: copyLabel })]);
+    // The button pastes when the page has a code box, and copies either way.
+    let canPaste = paste.box !== null;
+    const copyBtn = el('button', { class: 'btn primary', type: 'button' });
+    const why = whyNotPasted(paste);
+    const note = el('p', { class: 'after', text: why || '' });
+    note.hidden = !why;
+    const afterLine = after ? el('p', { class: 'after' }) : null;
+    function setLabel(text) {
+      copyBtn.replaceChildren(el('span', { html: ICON_COPY }), el('span', { text }));
+      if (afterLine) afterLine.textContent = `Pressing "${text}" also ${after}.`;
+    }
+    setLabel(paste.pasted ? 'Paste it again' : canPaste ? 'Paste it here' : copied ? 'Copy again' : 'Copy the code');
+    onCodeField = () => {
+      if (canPaste) return;
+      canPaste = true;
+      setLabel('Paste it here');
+    };
+
     copyBtn.addEventListener('click', async () => {
-      let ok = (await send({ type: 'copy', text: entry.code }))?.ok;
-      if (!ok) ok = await navigator.clipboard?.writeText(entry.code).then(() => true, () => false);
+      const res = await send({ type: canPaste ? 'paste' : 'copy', text: entry.code, id: entry.id, remember: !!why });
+      const pasted = !!res?.pasted;
+      let ok = !!res?.ok;
       if (!ok) {
-        copyBtn.replaceChildren(el('span', { html: ICON_COPY }), el('span', { text: 'Select the code and copy it' }));
+        ok = await navigator.clipboard?.writeText(entry.code).then(() => true, () => false);
+        if (ok && !pasted) send({ type: 'copied', id: entry.id });
+      }
+      if (!ok && !pasted) {
+        setLabel('Select the code and copy it');
+        return;
+      }
+      status.replaceChildren(...statusContent(ok, pasted));
+      if (canPaste && !pasted) {
+        // Stay open: there is still something for the person to do.
+        note.textContent = `Couldn't put it in the box. Click the box, then press ${PASTE}.`;
+        note.hidden = false;
+        setLabel('Paste it here');
         return;
       }
       // Show that it worked for a moment, then get out of the way.
-      copyBtn.replaceChildren(el('span', { html: ICON_CHECK }), el('span', { text: 'Copied' }));
-      status.replaceChildren(...statusContent(true));
+      copyBtn.replaceChildren(el('span', { html: ICON_CHECK }), el('span', { text: pasted ? 'Pasted' : 'Copied' }));
       clearTimeout(hideTimer);
       setTimeout(() => {
         if (cardEl === card) closeCard();
@@ -299,6 +436,8 @@
       el('div', { class: 'top' }, [status, close]),
       code,
       meta,
+      note,
+      afterLine,
       actions,
     ]);
     card.addEventListener('keydown', (e) => {
@@ -328,7 +467,7 @@
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!alive() || msg?.type !== 'show-code') return;
-    showCard(msg.entry, msg.copied);
+    showCard(msg.entry, msg.copied, msg.after, msg.paste);
     sendResponse({ ok: true });
   });
 })();
